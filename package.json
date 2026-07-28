@@ -1,0 +1,21 @@
+{
+  "name": "1on1-cloud-chat",
+  "version": "1.0.0",
+  "description": "1 on 1 Cloud Chat - random 1:1 chat where messages float away as clouds",
+  "type": "module",
+  "scripts": {
+    "start": "node server/start.js",
+    "dev": "node server/start.js",
+    "test": "node --test",
+    "test:watch": "node --test --watch"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

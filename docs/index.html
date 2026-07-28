@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>1 on 1 Cloud Chat</title>
+<style>
+  :root{
+    /* くすみカラー パレット */
+    --sky-top:#bcd2e0;
+    --sky-mid:#cdd9dd;
+    --sky-bottom:#e7ded4;
+    --panel:#faf8f5;
+    --panel-2:#f1ece6;
+    --ink:#5a5750;
+    --ink-soft:#8f8a82;
+    --line:#e2dbd2;
+    --accent:#a9b6a5;
+    --accent-2:#c8a9a0;
+    --accent-ink:#4a4f47;
+    --shadow:0 8px 30px rgba(90,87,80,.14);
+    /* クラウド 4色（役割別） */
+    --c-me-text:#86a9c3;    /* ダスティブルー（自分・テキスト） */
+    --c-other-text:#c98f99; /* くすみピンク（相手・テキスト） */
+    --c-me-img:#9fb098;     /* セージグリーン（自分・画像） */
+    --c-other-img:#c6b18f;  /* ベージュ（相手・画像） */
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+    color:var(--ink);
+    background:linear-gradient(180deg,var(--sky-top),var(--sky-mid) 45%,var(--sky-bottom));
+    overflow:hidden;-webkit-user-select:none;user-select:none;
+  }
+
+  /* 空（クラウドの舞台）＋ 背景のうっすら雲 */
+  #sky{position:fixed;inset:0;overflow:hidden;z-index:1}
+  .bg-cloud{position:absolute;background:rgba(255,255,255,.5);border-radius:50%;filter:blur(6px);opacity:.6}
+
+  /* ===== ヘッダー ===== */
+  header{
+    position:fixed;top:0;left:0;right:0;z-index:20;
+    display:flex;align-items:center;gap:10px;padding:10px 14px;
+    backdrop-filter:blur(8px);
+    background:linear-gradient(180deg,rgba(250,248,245,.8),rgba(250,248,245,0));
+  }
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;color:var(--accent-ink);white-space:nowrap}
+  .brand .mark{width:24px;height:16px;position:relative;flex:none}
+  .brand .mark::before,.brand .mark::after{content:"";position:absolute;background:#fff;border-radius:50%;box-shadow:0 2px 4px rgba(90,87,80,.18)}
+  .brand .mark::before{width:17px;height:17px;left:0;top:0}
+  .brand .mark::after{width:12px;height:12px;right:0;top:4px}
+  header .spacer{flex:1}
+
+  .peers{display:flex;align-items:center;gap:8px;min-width:0}
+  .peer-pill{
+    display:flex;align-items:center;gap:8px;background:var(--panel);
+    border-radius:999px;padding:5px 12px 5px 5px;box-shadow:var(--shadow);min-width:0;
+  }
+  .peer-pill .av{width:30px;height:30px;border-radius:50%;overflow:hidden;flex:none;display:grid;place-items:center}
+  .peer-pill .av svg{display:block}
+  .peer-pill .meta{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+  .peer-pill .meta b{font-size:12.5px;color:var(--accent-ink);max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .peer-pill .meta small{font-size:10px;color:var(--ink-soft)}
+  .peer-pill.you .meta small{color:#a08a5a}
+  .peer-pill.matched .meta small{color:#8aa07f}
+  .connector{color:var(--ink-soft);font-size:12px;opacity:.7}
+  .icon-btn{
+    border:none;background:var(--panel);color:var(--ink);width:38px;height:38px;border-radius:12px;
+    cursor:pointer;display:grid;place-items:center;font-size:17px;box-shadow:var(--shadow);
+    transition:transform .12s ease,background .2s;flex:none;
+  }
+  .icon-btn:hover{transform:translateY(-1px)}
+  .icon-btn.active{background:var(--accent);color:#fff}
+
+  /* ===== 下部の操作バー ===== */
+  #dock{position:fixed;left:0;right:0;bottom:0;z-index:20;
+    padding:12px 14px calc(12px + env(safe-area-inset-bottom));
+    background:linear-gradient(0deg,rgba(247,242,236,.92),rgba(247,242,236,0));}
+  #bigMatch{max-width:720px;margin:0 auto 10px;display:flex;justify-content:center}
+  #matchBtn{
+    border:none;cursor:pointer;border-radius:18px;padding:13px 28px;font-size:15px;font-weight:700;color:#fff;
+    background:linear-gradient(135deg,var(--accent),#98a894);box-shadow:0 8px 24px rgba(120,140,120,.35);
+    transition:transform .12s,filter .2s;
+  }
+  #matchBtn:hover{transform:translateY(-1px)}
+  #matchBtn.stop{background:linear-gradient(135deg,var(--accent-2),#c08b84);box-shadow:0 8px 24px rgba(190,140,130,.35)}
+  #composer{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:8px;
+    background:var(--panel);border-radius:24px;padding:8px;box-shadow:var(--shadow)}
+  #composer input[type=text]{flex:1;border:none;background:transparent;outline:none;font-size:15px;color:var(--ink);padding:8px 10px;min-width:0}
+  #composer input[type=text]::placeholder{color:#b6b0a7}
+  .round{border:none;cursor:pointer;border-radius:50%;width:42px;height:42px;display:grid;place-items:center;transition:transform .12s,opacity .2s}
+  .round:active{transform:scale(.92)}
+  .round.ghost{background:var(--panel-2);color:var(--ink);font-size:18px}
+  .round.send{background:var(--accent);color:#fff;font-size:18px}
+  .round:disabled{opacity:.4;cursor:not-allowed}
+
+  /* ===== クラウド（もこもこ雲） ===== */
+  .cloud{position:absolute;z-index:5;cursor:grab;touch-action:none;will-change:transform;
+    filter:drop-shadow(0 10px 16px rgba(90,87,80,.20))}
+  .cloud.dragging{cursor:grabbing;z-index:25;opacity:.82}
+  .cloud .body{
+    position:relative;z-index:1;background:var(--cc);border-radius:42px;
+    padding:15px 24px;min-width:52px;width:max-content;max-width:min(72vw,300px);
+    text-align:center;color:var(--cc-ink);font-weight:700;font-size:15px;line-height:1.5;
+    word-break:break-word;overflow-wrap:anywhere;
+  }
+  /* 中身（文字・画像）は必ずローブより前面に */
+  .cloud .txt,.cloud .cap,.cloud .img-wrap{position:relative;z-index:6}
+  .cloud .txt{text-shadow:0 1px 2px rgba(66,54,48,.42)}
+  .cloud .lobe{position:absolute;background:var(--cc);border-radius:50%;z-index:0}
+  /* 上のふくらみ */
+  .cloud .l1{width:44%;height:70%;left:6%;top:-30%}
+  .cloud .l2{width:52%;height:86%;left:26%;top:-46%}
+  .cloud .l3{width:44%;height:70%;right:6%;top:-30%}
+  /* 横・下のふくらみ */
+  .cloud .l4{width:38%;height:64%;left:-11%;top:20%}
+  .cloud .l5{width:38%;height:64%;right:-11%;top:20%}
+  .cloud .body::before,.cloud .body::after{content:"";position:absolute;background:var(--cc);border-radius:50%;z-index:0}
+  .cloud .body::before{width:56%;height:82%;left:8%;bottom:-24%}
+  .cloud .body::after{width:50%;height:76%;right:8%;bottom:-18%}
+  /* 役割別カラー */
+  .cloud.role-me-text{--cc:var(--c-me-text);--cc-ink:#ffffff}
+  .cloud.role-other-text{--cc:var(--c-other-text);--cc-ink:#ffffff}
+  .cloud.role-me-img{--cc:var(--c-me-img);--cc-ink:#3f463d}
+  .cloud.role-other-img{--cc:var(--c-other-img);--cc-ink:#4a4234}
+  /* 画像 */
+  .cloud .img-wrap{position:relative;z-index:6}
+  .cloud img{max-width:180px;max-height:180px;border-radius:14px;display:block}
+  .cloud .clip{position:absolute;top:-10px;right:-6px;font-size:16px;transform:rotate(12deg);filter:drop-shadow(0 1px 1px rgba(0,0,0,.15))}
+  .cloud .cap{margin-top:6px;font-size:13px}
+  /* ドラッグ中の一時停止バッジ */
+  .cloud .pause-badge{position:absolute;top:-6px;right:-6px;z-index:2;width:26px;height:26px;border-radius:50%;
+    background:rgba(60,56,50,.72);display:none;align-items:center;justify-content:center;gap:3px}
+  .cloud .pause-badge span{width:3px;height:11px;background:#fff;border-radius:1px}
+  .cloud.dragging .pause-badge{display:flex}
+
+  /* ===== モーダル ===== */
+  .overlay{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:20px;
+    background:rgba(90,87,80,.28);backdrop-filter:blur(3px)}
+  .overlay.show{display:flex}
+  .modal{width:100%;max-width:380px;background:var(--panel);border-radius:24px;padding:24px;box-shadow:var(--shadow)}
+  .modal h2{margin:0 0 4px;font-size:19px;color:var(--accent-ink)}
+  .modal p.sub{margin:0 0 18px;font-size:13px;color:var(--ink-soft)}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-size:12px;color:var(--ink-soft);margin-bottom:6px;font-weight:700}
+  .field input,.field textarea{width:100%;border:1.5px solid var(--line);background:#fff;border-radius:14px;
+    padding:11px 13px;font-size:15px;color:var(--ink);outline:none;font-family:inherit;resize:none;transition:border .2s}
+  .field input:focus,.field textarea:focus{border-color:var(--accent)}
+  .counter{text-align:right;font-size:11px;color:var(--ink-soft);margin-top:4px}
+  .avatar-preview{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  .avatar-preview .av{width:52px;height:52px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center;background:var(--panel-2)}
+  .modal .actions{display:flex;gap:10px;margin-top:6px}
+  .modal .actions button{flex:1;border:none;border-radius:14px;padding:12px;font-size:14px;font-weight:700;cursor:pointer}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-secondary{background:var(--panel-2);color:var(--ink)}
+
+  /* ===== コンソール ===== */
+  #console{position:fixed;z-index:35;right:14px;bottom:150px;width:min(360px,86vw);height:min(46vh,360px);
+    background:rgba(43,41,37,.93);color:#e8e2d8;border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.3);
+    display:none;flex-direction:column;overflow:hidden;backdrop-filter:blur(6px)}
+  #console.show{display:flex}
+  #console .bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(255,255,255,.05);
+    font-size:12px;font-weight:700;letter-spacing:.06em}
+  #console .bar .spacer{flex:1}
+  #console .bar button{background:rgba(255,255,255,.1);color:#e8e2d8;border:none;border-radius:8px;padding:4px 9px;font-size:11px;cursor:pointer}
+  #logBody{flex:1;overflow-y:auto;padding:10px 14px;font-family:"SFMono-Regular",Consolas,Menlo,monospace;font-size:12px;line-height:1.7}
+  #logBody .row{display:flex;gap:8px;white-space:pre-wrap;word-break:break-word}
+  #logBody .t{color:#8f8a80;flex:none}
+  #logBody .m.sys{color:#c7b88f}
+  #logBody .m.me{color:#a9c2a0}
+  #logBody .m.you{color:#d3a9b0}
+  #logBody .m.err{color:#e0a0a0}
+  #console .foot{display:flex;align-items:center;gap:10px;padding:9px 14px;background:rgba(255,255,255,.05);font-size:12px}
+  /* トグルスイッチ */
+  .switch{position:relative;display:inline-block;width:38px;height:22px}
+  .switch input{opacity:0;width:0;height:0}
+  .switch .slider{position:absolute;inset:0;background:rgba(255,255,255,.2);border-radius:999px;transition:.2s;cursor:pointer}
+  .switch .slider::before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .switch input:checked + .slider{background:var(--accent)}
+  .switch input:checked + .slider::before{transform:translateX(16px)}
+
+  .toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:50;background:var(--accent-ink);color:#fff;
+    padding:10px 18px;border-radius:14px;font-size:13px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .hidden{display:none!important}
+  [hidden]{display:none!important}
+  .hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;text-align:center;color:var(--ink-soft);font-size:14px;pointer-events:none;max-width:80%}
+  .hint .big{font-size:22px;font-weight:800;color:var(--accent-ink);margin-bottom:8px;display:block}
+</style>
+</head>
+<body>
+
+<div id="sky"></div>
+
+<div class="hint" id="hint">
+  <span class="big">☁ 1 on 1 Cloud Chat</span>
+  「マッチング」を押して、いま開いている誰かと繋がろう。<br>
+  送った言葉は雲になって、ゆっくり空へのぼっていきます。
+</div>
+
+<header>
+  <div class="brand"><span class="mark"></span><span class="brand-txt">1 on 1 Cloud Chat</span></div>
+  <div class="spacer"></div>
+  <div class="peers">
+    <div class="peer-pill you">
+      <span class="av" id="youAv"></span>
+      <span class="meta"><b id="youName">あなた</b><small id="youStatus">未接続</small></span>
+    </div>
+    <span class="connector" id="connector" hidden>—</span>
+    <div class="peer-pill matched" id="otherPill" hidden>
+      <span class="av" id="otherAv"></span>
+      <span class="meta"><b id="otherName">あいて</b><small>Matching</small></span>
+    </div>
+  </div>
+  <button class="icon-btn" id="profileBtn" title="プロフィール">☺</button>
+  <button class="icon-btn" id="consoleBtn" title="コンソール">▤</button>
+</header>
+
+<div id="dock">
+  <div id="bigMatch"><button id="matchBtn">🔍 マッチング</button></div>
+  <div id="composer">
+    <input type="file" id="fileInput" accept="image/*" class="hidden">
+    <button class="round ghost" id="imgBtn" title="画像を送る" disabled>📷</button>
+    <input type="text" id="msgInput" placeholder="接続すると話せます…" maxlength="200" disabled>
+    <button class="round send" id="sendBtn" title="送信" disabled>➤</button>
+  </div>
+</div>
+
+<!-- コンソール -->
+<div id="console">
+  <div class="bar">
+    <span>コンソール</span>
+    <div class="spacer"></div>
+    <button id="clearLog">クリア</button>
+    <button id="closeConsole">閉じる</button>
+  </div>
+  <div id="logBody"></div>
+  <div class="foot">
+    <label class="switch"><input type="checkbox" id="logsToggle" checked><span class="slider"></span></label>
+    <span>Logs</span>
+  </div>
+</div>
+
+<!-- プロフィール -->
+<div class="overlay" id="profileModal">
+  <div class="modal">
+    <h2>プロフィール設定</h2>
+    <p class="sub">名前と一言コメントを設定できます。</p>
+    <div class="avatar-preview">
+      <div class="av" id="avPreview"></div>
+      <div style="font-size:13px;color:var(--ink-soft)">アイコンは名前から<br>自動生成されます。</div>
+    </div>
+    <div class="field">
+      <label>名前</label>
+      <input type="text" id="nameInput" maxlength="20" placeholder="なまえ">
+    </div>
+    <div class="field">
+      <label>一言コメント</label>
+      <textarea id="commentInput" rows="2" maxlength="50" placeholder="よろしくね！"></textarea>
+      <div class="counter"><span id="commentCount">0</span>/50</div>
+    </div>
+    <div class="actions">
+      <button class="btn-secondary" id="cancelProfile">キャンセル</button>
+      <button class="btn-primary" id="saveProfile">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
